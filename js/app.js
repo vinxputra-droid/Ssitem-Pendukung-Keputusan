@@ -608,7 +608,12 @@ function renderSawTab(sawResult) {
           </div>
           <div class="formula-box"><strong>r_ij</strong> = x_ij / max(x_j)</div>
           <p class="desc-text" style="font-size:11px;">
-            Digunakan untuk: <strong>Keaslian Tenun, Ragam Motif, Aksesibilitas, Reputasi, dan Kenyamanan</strong>. Setiap nilai dibagi dengan nilai tertinggi pada kriteria tersebut.
+            Digunakan untuk: <strong>${escapeHtml(
+              state.criteria
+                .filter((c) => c.type === 'benefit')
+                .map((c) => `${c.code} (${c.name})`)
+                .join(', ') || '-'
+            )}</strong>. Setiap nilai dibagi dengan nilai tertinggi pada kriteria tersebut.
           </p>
         </div>
 
@@ -619,7 +624,12 @@ function renderSawTab(sawResult) {
           </div>
           <div class="formula-box"><strong>r_ij</strong> = min(x_j) / x_ij</div>
           <p class="desc-text" style="font-size:11px;">
-            Digunakan untuk: <strong>Tingkat Harga Rata-rata</strong>. Nilai termurah (minimum) dibagi dengan nilai toko yang bersangkutan, sehingga toko yang lebih murah memperoleh skor normalisasi lebih tinggi.
+            Digunakan untuk: <strong>${escapeHtml(
+              state.criteria
+                .filter((c) => c.type === 'cost')
+                .map((c) => `${c.code} (${c.name})`)
+                .join(', ') || '-'
+            )}</strong>. Nilai terendah (minimum) dibagi dengan nilai toko yang bersangkutan, sehingga nilai yang lebih kecil memperoleh skor normalisasi lebih tinggi.
           </p>
         </div>
       </div>
@@ -641,7 +651,8 @@ function renderSawTab(sawResult) {
                 ${state.criteria
                   .map(
                     (c) => `
-                  <th class="cell-center" style="min-width:90px;">
+                  <th class="cell-center" style="min-width:96px;" title="${escapeHtml(c.name)}">
+                    <div style="font-size:10px;font-weight:600;font-family:var(--font-sans);text-transform:none;margin-bottom:2px;">${escapeHtml(c.name)}</div>
                     <div style="font-weight:700;">${escapeHtml(c.code)}</div>
                     <span class="tag-chip ${c.type === 'benefit' ? 'tag-emerald' : 'tag-amber'}" style="font-size:9px;padding:1px 4px;">${escapeHtml(c.type)}</span>
                   </th>
@@ -706,7 +717,8 @@ function renderSawTab(sawResult) {
                 ${state.criteria
                   .map(
                     (c) => `
-                  <th class="cell-center" style="min-width:90px;">
+                  <th class="cell-center" style="min-width:96px;" title="${escapeHtml(c.name)}">
+                    <div style="font-size:10px;font-weight:600;font-family:var(--font-sans);text-transform:none;margin-bottom:2px;">${escapeHtml(c.name)}</div>
                     <div style="font-weight:700;">${escapeHtml(c.code)}</div>
                     <div style="font-size:10px;font-weight:400;">W: ${(sawResult.normalizedWeights[c.id] ?? 0).toFixed(2)}</div>
                   </th>
@@ -909,7 +921,7 @@ function renderAhpAltConsistencyHtml(ahpResult, crit) {
           ${cons.isConsistent ? 'KONSISTEN' : 'TIDAK KONSISTEN'}
         </span>
         <span style="font-weight:500;">
-          Konsistensi Pairwise Alternatif (${escapeHtml(crit.code)}): CR = <strong class="font-mono">${cons.cr.toFixed(4)}</strong>
+          Konsistensi Pairwise Alternatif (${escapeHtml(crit.code)} - ${escapeHtml(crit.name)}): CR = <strong class="font-mono">${cons.cr.toFixed(4)}</strong>
         </span>
       </div>
       <div class="row-wrap font-mono" style="font-size:11px;">
@@ -1172,7 +1184,16 @@ function renderAhpTab(ahpResult) {
                 <tr>
                   <th style="width:64px;">Kode</th>
                   <th style="min-width:120px;">Kriteria</th>
-                  ${state.criteria.map((c) => `<th class="cell-center">${escapeHtml(c.code)}</th>`).join('')}
+                  ${state.criteria
+                    .map(
+                      (c) => `
+                    <th class="cell-center" style="min-width:96px;" title="${escapeHtml(c.name)}">
+                      <div style="font-size:10px;font-weight:600;font-family:var(--font-sans);text-transform:none;margin-bottom:2px;">${escapeHtml(c.name)}</div>
+                      <div style="font-weight:700;">${escapeHtml(c.code)}</div>
+                    </th>
+                  `
+                    )
+                    .join('')}
                   <th class="cell-center cell-upper" style="font-weight:700;">Bobot Kriteria (W)</th>
                 </tr>
               </thead>
@@ -1275,7 +1296,7 @@ function renderAhpTab(ahpResult) {
           <div style="padding-top:16px;border-top:1px solid var(--border-color);" class="stack-md">
             <div class="row-wrap" style="justify-content:space-between;">
               <h5 class="font-mono" style="margin:0;font-size:12px;font-weight:700;text-transform:uppercase;">
-                Normalisasi Matriks Alternatif &amp; Vektor Prioritas Lokal — ${escapeHtml(activeCrit.code)}
+                Normalisasi Matriks Alternatif &amp; Vektor Prioritas Lokal — ${escapeHtml(activeCrit.code)} (${escapeHtml(activeCrit.name)})
               </h5>
               <span class="font-mono" style="font-size:11px;">b_ij = a_ij / JumlahKolom_j</span>
             </div>
