@@ -24,5 +24,6 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
+  "include": ["js/**/*.js", "vite.config.ts"],
   "exclude": ["dist"]
 }

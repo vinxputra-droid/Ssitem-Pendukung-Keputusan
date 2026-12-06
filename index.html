@@ -1,21 +1,159 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SPK Pemilihan Toko Ulos Pematangsiantar - SAW & AHP</title>
-    <meta name="description" content="Sistem Pendukung Keputusan analisis perbandingan metode SAW dan AHP dalam pemilihan tempat penjualan ulos terbaik di Kota Pematangsiantar berbasis kriteria objektif, normalisasi matriks, dan uji konsistensi Saaty." />
-    <meta property="og:title" content="SPK Pemilihan Toko Ulos Pematangsiantar - SAW & AHP" />
-    <meta property="og:description" content="Sistem Pendukung Keputusan analisis perbandingan metode SAW dan AHP dalam pemilihan tempat penjualan ulos terbaik di Kota Pematangsiantar berbasis kriteria objektif, normalisasi matriks, dan uji konsistensi Saaty." />
+    <title>SPK Pemilihan Toko Ulos Pematangsiantar - SAW &amp; AHP</title>
+    <meta
+      name="description"
+      content="Sistem Pendukung Keputusan analisis perbandingan metode SAW dan AHP dalam pemilihan tempat penjualan ulos terbaik di Kota Pematangsiantar berbasis kriteria objektif, normalisasi matriks, dan uji konsistensi Saaty."
+    />
+    <meta property="og:title" content="SPK Pemilihan Toko Ulos Pematangsiantar - SAW &amp; AHP" />
+    <meta
+      property="og:description"
+      content="Sistem Pendukung Keputusan analisis perbandingan metode SAW dan AHP dalam pemilihan tempat penjualan ulos terbaik di Kota Pematangsiantar berbasis kriteria objektif, normalisasi matriks, dan uji konsistensi Saaty."
+    />
     <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" type="image/png" href="/assets/aistudio/logo_09c4f67e.png" />
     <link rel="apple-touch-icon" href="/assets/aistudio/logo_09c4f67e.png" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/style.css" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="app" class="app-shell">
+      <!-- Mobile Drawer Backdrop & Sidebar -->
+      <div id="mobile-drawer" class="mobile-drawer hidden" aria-hidden="true">
+        <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop"></div>
+        <aside class="mobile-drawer-panel">
+          <div class="drawer-top">
+            <div class="drawer-brand-row">
+              <div class="drawer-brand-info">
+                <div class="brand-logo-box brand-logo-sm">
+                  <img src="/assets/aistudio/logo_09c4f67e.png" alt="Logo SPK Ulos" class="brand-logo-img" />
+                </div>
+                <div>
+                  <h1 class="brand-title">SPK Ulos Siantar</h1>
+                  <p class="brand-sub font-mono">SAW &amp; AHP</p>
+                </div>
+              </div>
+              <button id="btn-close-mobile-menu" class="icon-btn-plain" aria-label="Tutup menu">✕</button>
+            </div>
+
+            <div class="nav-group">
+              <div class="nav-section-label font-mono">Navigasi Utama</div>
+              <div id="mobile-nav-list" class="nav-list"></div>
+            </div>
+
+            <div id="mobile-ahp-status" class="ahp-status-card-mobile"></div>
+          </div>
+
+          <div id="mobile-drawer-footer" class="drawer-footer hidden">
+            <button id="btn-reset-mobile" class="reset-btn">
+              <span class="icon-slot" data-icon="rotate-ccw"></span>
+              <span>Reset Data Preset</span>
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Desktop Rail Sidebar -->
+      <div class="desktop-sidebar-wrapper">
+        <aside id="desktop-sidebar" class="desktop-sidebar">
+          <div class="sidebar-top">
+            <div class="sidebar-brand">
+              <div class="brand-logo-box brand-logo-md">
+                <img
+                  src="/assets/aistudio/logo_09c4f67e.png"
+                  alt="Logo Universitas Sari Mutiara Indonesia"
+                  class="brand-logo-img"
+                />
+              </div>
+              <div class="sidebar-brand-text">
+                <h1 class="brand-title">SPK Ulos Siantar</h1>
+                <p class="brand-sub font-mono">Komparasi SAW &amp; AHP</p>
+              </div>
+            </div>
+
+            <div class="nav-group">
+              <div class="nav-section-label sidebar-only-expanded font-mono">Navigasi Utama</div>
+              <div id="desktop-nav-list" class="nav-list"></div>
+            </div>
+
+            <div id="desktop-ahp-status" class="ahp-status-wrapper"></div>
+          </div>
+
+          <div id="desktop-sidebar-footer" class="sidebar-footer hidden">
+            <button id="btn-reset-desktop" class="reset-btn" title="Reset Data Preset">
+              <span class="icon-slot" data-icon="rotate-ccw"></span>
+              <span class="sidebar-reset-label">Reset Data Preset</span>
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Main Column -->
+      <div class="main-column">
+        <!-- Header -->
+        <header class="topbar">
+          <div class="topbar-left">
+            <button id="btn-open-mobile-menu" class="mobile-menu-btn" aria-label="Buka Menu Navigasi">
+              <span class="icon-slot" data-icon="menu"></span>
+            </button>
+            <div class="topbar-title-wrap">
+              <div class="mobile-header-logo">
+                <img src="/assets/aistudio/logo_09c4f67e.png" alt="Logo SPK Ulos" class="brand-logo-img" />
+              </div>
+              <h2 id="header-title" class="header-title">Komparasi SAW vs AHP</h2>
+            </div>
+          </div>
+
+          <!-- Order: CR -> Viewer/Editor -> Berbagi -> Cetak -> Dark Mode -->
+          <div class="topbar-right">
+            <div id="header-cr-badge" class="header-cr" title=""></div>
+            <button id="btn-role-status" class="header-icon-btn" aria-label="Status Hak Akses"></button>
+            <button
+              id="btn-open-share"
+              class="header-icon-btn"
+              title="Bagikan Tautan &amp; Hak Akses"
+              aria-label="Bagikan Tautan &amp; Hak Akses"
+            >
+              <span class="icon-slot" data-icon="share-2"></span>
+            </button>
+            <button
+              id="btn-open-export"
+              class="header-icon-btn"
+              title="Cetak / Ekspor"
+              aria-label="Cetak / Ekspor"
+            >
+              <span class="icon-slot" data-icon="printer"></span>
+            </button>
+            <button
+              id="btn-toggle-dark"
+              class="header-icon-btn"
+              title="Beralih Tema"
+              aria-label="Toggle Theme"
+            ></button>
+          </div>
+        </header>
+
+        <!-- Scrollable Content -->
+        <main id="main-content" class="main-content"></main>
+      </div>
+    </div>
+
+    <!-- Modal Root Container -->
+    <div id="modal-root"></div>
+
+    <!-- Confetti Canvas -->
+    <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
+
+    <script type="module" src="./js/app.js"></script>
   </body>
 </html>
-
