@@ -79,6 +79,8 @@ const state = {
   shareChangePinMsg: null,
   shareCopiedType: null,
   komparasiCopied: false,
+  lockedCritIds: [],
+  lastEditedCritId: null,
 };
 
 const STORE_ORDER_MIGRATION_KEY = 'spk_ulos_store_order_v3';
@@ -345,9 +347,128 @@ function parseScoreInput(rawValue, crit) {
   return Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
 }
 
+function formatWeightInputValue(val) {
+  const num = Number(val);
+  if (Number.isNaN(num) || num < 0) return '0.00';
+  const rounded2 = Math.round(num * 100) / 100;
+  if (Math.abs(num - rounded2) < 1e-6) {
+    return rounded2.toFixed(2);
+  }
+  return String(num);
+}
+
+function parseWeightInput(rawValue) {
+  const str = String(rawValue ?? '').trim().replace(/,/g, '.').replace(/[^0-9.]/g, '');
+  if (!str) return 0;
+  const parsed = parseFloat(str);
+  return Number.isNaN(parsed) || parsed < 0 ? 0 : Math.min(100, parsed);
+}
+
+function formatPercentDisplay(pct) {
+  const num = Number(pct) || 0;
+  const roundedInt = Math.round(num);
+  if (Math.abs(num - roundedInt) < 0.05) {
+    return `${roundedInt}%`;
+  }
+  return `${num.toFixed(1)}%`;
+}
+
+function getWeightDisplayInfo(crit, allCriteria) {
+  const totalWeight = allCriteria.reduce((sum, c) => sum + (Number(c.weight) || 0), 0);
+  const w = Number(crit.weight) || 0;
+  const effectivePct = totalWeight > 0 ? (w / totalWeight) * 100 : 0;
+  const isTotalOne = Math.abs(totalWeight - 1) <= 0.001;
+  const isDecimalScale = allCriteria.length > 0 && allCriteria.every((c) => (Number(c.weight) || 0) <= 1);
+  const directPct = w * 100;
+  const primaryPct = isTotalOne || !isDecimalScale ? effectivePct : directPct;
+  const showEffectiveHint = !isTotalOne && isDecimalScale && totalWeight > 0 && Math.abs(effectivePct - directPct) >= 0.05;
+  return {
+    totalWeight,
+    isTotalOne,
+    isDecimalScale,
+    primaryPct,
+    effectivePct,
+    showEffectiveHint,
+  };
+}
+
+function getTotalWeightStatusHtml(totalWeight) {
+  const diff = totalWeight - 1;
+  if (Math.abs(diff) <= 0.001) {
+    return '<span style="color:#059669;font-weight:600;">Pas 1.00 (100%)</span>';
+  }
+  const diffLabel = diff > 0 ? `Kelebihan +${diff.toFixed(2)}` : `Kurang ${Math.abs(diff).toFixed(2)}`;
+  return `<span style="color:#d97706;font-weight:600;">${diffLabel} (harus 1.00)</span>`;
+}
+
+function normalizeCriteriaWeightsExact(criteria, pinnedIds = []) {
+  if (!criteria.length) return criteria;
+  const pinnedSet = new Set(pinnedIds.filter((id) => criteria.some((c) => c.id === id)));
+  const allDecimal = criteria.every((c) => (Number(c.weight) || 0) <= 1);
+  const usePinned = pinnedSet.size > 0 && pinnedSet.size < criteria.length && allDecimal;
+
+  let lockedCentsMap = new Map();
+  let remainingCents = 100;
+
+  if (usePinned) {
+    let pinnedCents = 0;
+    criteria.forEach((c) => {
+      if (pinnedSet.has(c.id)) {
+        const cents = Math.max(0, Math.round((Number(c.weight) || 0) * 100));
+        lockedCentsMap.set(c.id, cents);
+        pinnedCents += cents;
+      }
+    });
+    if (pinnedCents <= 100) {
+      remainingCents = 100 - pinnedCents;
+    } else {
+      lockedCentsMap = new Map();
+      remainingCents = 100;
+    }
+  }
+
+  const unlocked = criteria.filter((c) => !lockedCentsMap.has(c.id));
+  const unlockedRawSum = unlocked.reduce((sum, c) => sum + Math.max(0, Number(c.weight) || 0), 0);
+
+  const alloc = unlocked.map((c, idx) => {
+    const raw = Math.max(0, Number(c.weight) || 0);
+    const exact = unlockedRawSum > 0 ? (raw / unlockedRawSum) * remainingCents : remainingCents / unlocked.length;
+    const floorVal = Math.floor(exact);
+    return {
+      id: c.id,
+      idx,
+      floorVal,
+      remainder: exact - floorVal,
+    };
+  });
+
+  const floorSum = alloc.reduce((s, a) => s + a.floorVal, 0);
+  let extra = remainingCents - floorSum;
+  const byRem = [...alloc].sort((a, b) => b.remainder - a.remainder || a.idx - b.idx);
+  for (let i = 0; i < byRem.length && extra > 0; i++) {
+    byRem[i].floorVal += 1;
+    extra--;
+  }
+
+  const unlockedCentsMap = new Map(alloc.map((a) => [a.id, a.floorVal]));
+
+  return criteria.map((c) => {
+    const cents = lockedCentsMap.has(c.id) ? lockedCentsMap.get(c.id) : (unlockedCentsMap.get(c.id) ?? 0);
+    return {
+      ...c,
+      weight: Number((cents / 100).toFixed(2)),
+    };
+  });
+}
+
 function renderDataTab() {
   const isEditor = isEditorMode();
   const totalWeight = state.criteria.reduce((sum, c) => sum + (Number(c.weight) || 0), 0);
+  const isTotalOne = Math.abs(totalWeight - 1) <= 0.001;
+  const canBalanceRemaining =
+    !isTotalOne &&
+    state.criteria.every((c) => (Number(c.weight) || 0) <= 1) &&
+    (state.lockedCritIds.length > 0 || Boolean(state.lastEditedCritId));
 
   return `
     <div class="tab-container">
@@ -362,6 +483,7 @@ function renderDataTab() {
           <div class="metric-box">
             <div class="metric-label">Total Bobot SAW</div>
             <div id="total-saw-weight" class="metric-value">${totalWeight.toFixed(2)}</div>
+            <div id="total-saw-weight-status" style="font-size:10px;margin-top:2px;">${getTotalWeightStatusHtml(totalWeight)}</div>
           </div>
         </div>
       </div>
@@ -376,7 +498,16 @@ function renderDataTab() {
             isEditor
               ? `
             <div class="row-wrap">
-              <button type="button" id="btn-normalize-weights" class="btn btn-outline" title="Normalkan bobot agar total berjumlah 1.00 (100%)">
+              <button
+                type="button"
+                id="btn-balance-remaining-weights"
+                class="btn btn-outline"
+                style="${canBalanceRemaining ? '' : 'display:none;'}"
+                title="Pertahankan bobot yang baru diubah/dikunci dan sesuaikan bobot lain agar total pas 1.00"
+              >
+                Sesuaikan Sisa ke 1.00
+              </button>
+              <button type="button" id="btn-normalize-weights" class="btn btn-outline" title="Bulatkan &amp; normalkan bobot agar total berjumlah tepat 1.00 (100%)">
                 Normalkan Bobot (1.00)
               </button>
               <button type="button" id="btn-open-add-crit" class="btn btn-primary">
@@ -396,15 +527,16 @@ function renderDataTab() {
                 <th style="width:64px;">Kode</th>
                 <th style="min-width:180px;">Nama Kriteria</th>
                 <th style="width:128px;">Tipe</th>
-                <th style="width:112px;">Bobot SAW (W)</th>
-                <th style="width:120px;">Proporsi</th>
+                <th style="width:136px;">Bobot SAW (W)</th>
+                <th style="width:144px;">Proporsi</th>
                 ${isEditor ? '<th class="cell-right" style="width:72px;">Aksi</th>' : ''}
               </tr>
             </thead>
             <tbody>
               ${state.criteria
                 .map((crit) => {
-                  const proportion = totalWeight > 0 ? (Number(crit.weight) / totalWeight) * 100 : 0;
+                  const info = getWeightDisplayInfo(crit, state.criteria);
+                  const isLocked = state.lockedCritIds.includes(crit.id);
                   const typeClass = crit.type === 'benefit' ? 'tag-emerald' : 'tag-amber';
                   return `
                   <tr>
@@ -429,15 +561,29 @@ function renderDataTab() {
                     <td>
                       ${
                         isEditor
-                          ? `<input type="number" step="0.01" min="0" max="100" class="num-input" data-crit-weight="${escapeHtml(crit.id)}" value="${crit.weight}" />`
-                          : `<span class="font-mono" style="font-weight:600;">${crit.weight}</span>`
+                          ? `<div style="display:flex;align-items:center;gap:4px;">
+                              <input type="text" inputmode="decimal" class="num-input" data-crit-weight="${escapeHtml(crit.id)}" value="${escapeHtml(formatWeightInputValue(crit.weight))}" />
+                              <button
+                                type="button"
+                                class="btn btn-ghost"
+                                data-toggle-crit-lock="${escapeHtml(crit.id)}"
+                                style="padding:4px 6px;${isLocked ? 'color:#b45309;border-color:#f4b400;' : 'opacity:0.55;'}"
+                                title="${isLocked ? 'Bobot dikunci (klik untuk buka)' : 'Kunci bobot ini agar tidak berubah saat dinormalkan'}"
+                              >
+                                ${iconSvg(isLocked ? 'lock' : 'unlock', 13)}
+                              </button>
+                            </div>`
+                          : `<span class="font-mono" style="font-weight:600;">${escapeHtml(formatWeightInputValue(crit.weight))}</span>`
                       }
                     </td>
                     <td class="font-mono">
-                      <div class="prop-wrap">
-                        <span class="prop-pct" data-prop-pct="${escapeHtml(crit.id)}">${proportion.toFixed(1)}%</span>
+                      <div class="prop-wrap" style="flex-wrap:wrap;row-gap:2px;">
+                        <span class="prop-pct" data-prop-pct="${escapeHtml(crit.id)}">${formatPercentDisplay(info.primaryPct)}</span>
                         <div class="bar-track bar-track-sm">
-                          <div class="bar-fill" data-prop-bar="${escapeHtml(crit.id)}" style="width:${Math.min(100, proportion)}%;"></div>
+                          <div class="bar-fill" data-prop-bar="${escapeHtml(crit.id)}" style="width:${Math.min(100, info.primaryPct)}%;"></div>
+                        </div>
+                        <div data-prop-eff="${escapeHtml(crit.id)}" style="width:100%;font-size:10px;color:var(--text-muted);${info.showEffectiveHint ? '' : 'display:none;'}">
+                          Efektif: ${formatPercentDisplay(info.effectivePct)}
                         </div>
                       </div>
                     </td>
@@ -705,6 +851,12 @@ function renderSawTab(sawResult) {
         <div class="card-header card-header-row">
           <div>
             <h4 class="card-title">Tahap 2: Matriks Ternormalisasi (R)</h4>
+            ${(() => {
+              const rawTotal = state.criteria.reduce((sum, c) => sum + (Number(c.weight) || 0), 0);
+              return Math.abs(rawTotal - 1) > 0.001
+                ? `<p class="sub-desc">Catatan: Total bobot input (${rawTotal.toFixed(2)}) belum 1.00 sehingga bobot SAW dinormalisasi proporsional agar total tetap 1.00.</p>`
+                : '';
+            })()}
           </div>
           <span class="tag-chip font-mono">Matriks R (r_ij)</span>
         </div>
@@ -720,7 +872,7 @@ function renderSawTab(sawResult) {
                   <th class="cell-center" style="min-width:96px;" title="${escapeHtml(c.name)}">
                     <div style="font-size:10px;font-weight:600;font-family:var(--font-sans);text-transform:none;margin-bottom:2px;">${escapeHtml(c.name)}</div>
                     <div style="font-weight:700;">${escapeHtml(c.code)}</div>
-                    <div style="font-size:10px;font-weight:400;">W: ${(sawResult.normalizedWeights[c.id] ?? 0).toFixed(2)}</div>
+                    <div style="font-size:10px;font-weight:400;">W: ${(sawResult.normalizedWeights[c.id] ?? 0).toFixed(2)} (${formatPercentDisplay((sawResult.normalizedWeights[c.id] ?? 0) * 100)})</div>
                   </th>
                 `
                   )
@@ -1880,12 +2032,33 @@ function updateDataTabMetricsInPlace() {
   const totalEl = document.getElementById('total-saw-weight');
   if (totalEl) totalEl.textContent = totalWeight.toFixed(2);
 
+  const statusEl = document.getElementById('total-saw-weight-status');
+  if (statusEl) statusEl.innerHTML = getTotalWeightStatusHtml(totalWeight);
+
+  const balanceBtn = document.getElementById('btn-balance-remaining-weights');
+  if (balanceBtn) {
+    const canBalance =
+      Math.abs(totalWeight - 1) > 0.001 &&
+      state.criteria.every((c) => (Number(c.weight) || 0) <= 1) &&
+      (state.lockedCritIds.length > 0 || Boolean(state.lastEditedCritId));
+    balanceBtn.style.display = canBalance ? '' : 'none';
+  }
+
   state.criteria.forEach((c) => {
-    const proportion = totalWeight > 0 ? (Number(c.weight) / totalWeight) * 100 : 0;
+    const info = getWeightDisplayInfo(c, state.criteria);
     const pctEl = document.querySelector(`[data-prop-pct="${CSS.escape(c.id)}"]`);
     const barEl = document.querySelector(`[data-prop-bar="${CSS.escape(c.id)}"]`);
-    if (pctEl) pctEl.textContent = `${proportion.toFixed(1)}%`;
-    if (barEl) barEl.style.width = `${Math.min(100, proportion)}%`;
+    const effEl = document.querySelector(`[data-prop-eff="${CSS.escape(c.id)}"]`);
+    if (pctEl) pctEl.textContent = formatPercentDisplay(info.primaryPct);
+    if (barEl) barEl.style.width = `${Math.min(100, info.primaryPct)}%`;
+    if (effEl) {
+      if (info.showEffectiveHint) {
+        effEl.textContent = `Efektif: ${formatPercentDisplay(info.effectivePct)}`;
+        effEl.style.display = '';
+      } else {
+        effEl.style.display = 'none';
+      }
+    }
   });
 }
 
@@ -2103,13 +2276,35 @@ function bindEvents() {
     }
 
     // Data tab actions
+    const toggleLockBtn = target.closest('[data-toggle-crit-lock]');
+    if (toggleLockBtn && isEditorMode()) {
+      const id = toggleLockBtn.getAttribute('data-toggle-crit-lock');
+      if (id) {
+        if (state.lockedCritIds.includes(id)) {
+          state.lockedCritIds = state.lockedCritIds.filter((x) => x !== id);
+        } else {
+          state.lockedCritIds = [...state.lockedCritIds, id];
+        }
+        renderApp();
+      }
+      return;
+    }
+
+    if (target.closest('#btn-balance-remaining-weights') && isEditorMode()) {
+      const pinnedIds = [...state.lockedCritIds];
+      if (state.lastEditedCritId && !pinnedIds.includes(state.lastEditedCritId)) {
+        pinnedIds.push(state.lastEditedCritId);
+      }
+      state.criteria = normalizeCriteriaWeightsExact(state.criteria, pinnedIds);
+      persistAllData();
+      renderApp();
+      return;
+    }
+
     if (target.closest('#btn-normalize-weights') && isEditorMode()) {
       const total = state.criteria.reduce((sum, c) => sum + (Number(c.weight) || 0), 0);
       if (total > 0) {
-        state.criteria = state.criteria.map((c) => ({
-          ...c,
-          weight: Number((Number(c.weight) / total).toFixed(4)),
-        }));
+        state.criteria = normalizeCriteriaWeightsExact(state.criteria, state.lockedCritIds);
         persistAllData();
         renderApp();
       }
@@ -2254,9 +2449,10 @@ function bindEvents() {
 
     const critWeightId = target.getAttribute('data-crit-weight');
     if (critWeightId) {
-      const val = parseFloat(target.value);
+      const val = parseWeightInput(target.value);
+      state.lastEditedCritId = critWeightId;
       state.criteria = state.criteria.map((c) =>
-        c.id === critWeightId ? { ...c, weight: Number.isNaN(val) ? 0 : val } : c
+        c.id === critWeightId ? { ...c, weight: val } : c
       );
       persistAllData();
       updateDataTabMetricsInPlace();
@@ -2308,11 +2504,18 @@ function bindEvents() {
     }
   });
 
-  // Format C1 thousands display on blur
+  // Format C1 thousands & SAW weight display on blur
   document.addEventListener('focusout', (e) => {
     const target = e.target;
     if (!(target instanceof HTMLInputElement)) return;
     if (!isEditorMode()) return;
+
+    const critWeightId = target.getAttribute('data-crit-weight');
+    if (critWeightId) {
+      const val = parseWeightInput(target.value);
+      target.value = formatWeightInputValue(val);
+      return;
+    }
 
     const altScoreKey = target.getAttribute('data-alt-score');
     if (altScoreKey) {
