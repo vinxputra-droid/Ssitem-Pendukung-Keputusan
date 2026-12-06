@@ -265,6 +265,31 @@ function renderSidebarAndHeader(consistency) {
 // ==========================================
 // TAB 1: SIMPLE ADDITIVE WEIGHTING (Data Mentah)
 // ==========================================
+function isThousandsCriterion(crit) {
+  return crit?.id === 'c1' || crit?.code?.toUpperCase() === 'C1';
+}
+
+function formatScoreDisplay(val, crit) {
+  const num = Number(val);
+  if (Number.isNaN(num)) return '0';
+  if (isThousandsCriterion(crit) || Math.abs(num) >= 1000) {
+    return num.toLocaleString('id-ID', { maximumFractionDigits: 4 });
+  }
+  return String(num);
+}
+
+function parseScoreInput(rawValue, crit) {
+  const str = String(rawValue ?? '').trim();
+  if (!str) return 0;
+  if (isThousandsCriterion(crit)) {
+    const cleaned = str.replace(/\./g, '').replace(/,/g, '.').replace(/[^0-9.-]/g, '');
+    const parsed = parseFloat(cleaned);
+    return Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
+  }
+  const parsed = parseFloat(str);
+  return Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
+}
+
 function renderDataTab() {
   const isEditor = isEditorMode();
   const totalWeight = state.criteria.reduce((sum, c) => sum + (Number(c.weight) || 0), 0);
@@ -407,7 +432,10 @@ function renderDataTab() {
                 ${state.criteria
                   .map(
                     (c) => `
-                  <th class="cell-center" style="min-width:100px;" title="${escapeHtml(c.name)}">
+                  <th class="cell-center" style="min-width:${isThousandsCriterion(c) ? '116px' : '100px'};" title="${escapeHtml(c.name)}">
+                    <div data-crit-col-name="${escapeHtml(c.id)}" style="font-size:10px;font-weight:600;font-family:var(--font-sans);text-transform:none;margin-bottom:2px;">
+                      ${escapeHtml(c.name)}
+                    </div>
                     <div style="font-weight:700;">${escapeHtml(c.code)}</div>
                     <div data-crit-col-type="${escapeHtml(c.id)}" style="font-size:10px;text-transform:lowercase;font-family:var(--font-sans);font-weight:400;">
                       ${escapeHtml(c.type)}
@@ -435,12 +463,16 @@ function renderDataTab() {
                   ${state.criteria
                     .map((c) => {
                       const score = alt.scores[c.id] ?? 0;
+                      const formattedScore = formatScoreDisplay(score, c);
+                      const isC1 = isThousandsCriterion(c);
                       return `
                       <td class="cell-center font-mono">
                         ${
                           isEditor
-                            ? `<input type="number" min="1" max="100" step="1" class="num-input" style="width:64px;" data-alt-score="${escapeHtml(alt.id)}|${escapeHtml(c.id)}" value="${score}" />`
-                            : `<span style="font-weight:600;">${score}</span>`
+                            ? isC1
+                              ? `<input type="text" inputmode="numeric" class="num-input" style="width:92px;" data-alt-score="${escapeHtml(alt.id)}|${escapeHtml(c.id)}" value="${escapeHtml(formattedScore)}" />`
+                              : `<input type="number" min="0" max="100" step="any" class="num-input" style="width:64px;" data-alt-score="${escapeHtml(alt.id)}|${escapeHtml(c.id)}" value="${score}" />`
+                            : `<span style="font-weight:600;">${escapeHtml(formattedScore)}</span>`
                         }
                       </td>
                     `;
@@ -564,7 +596,7 @@ function renderSawTab(sawResult) {
                   <td class="font-mono" style="font-weight:600;">${escapeHtml(alt.code)}</td>
                   <td style="font-weight:500;">${escapeHtml(alt.name)}</td>
                   ${state.criteria
-                    .map((c) => `<td class="cell-center font-mono">${alt.scores[c.id] ?? 0}</td>`)
+                    .map((c) => `<td class="cell-center font-mono">${escapeHtml(formatScoreDisplay(alt.scores[c.id] ?? 0, c))}</td>`)
                     .join('')}
                 </tr>
               `
@@ -574,14 +606,20 @@ function renderSawTab(sawResult) {
                 <td class="font-mono" style="font-size:11px;">MAX</td>
                 <td style="font-size:11px;">Nilai Tertinggi Kriteria (Max x_j)</td>
                 ${state.criteria
-                  .map((c) => `<td class="cell-center font-mono">${sawResult.minMaxPerCriterion[c.id]?.max ?? '-'}</td>`)
+                  .map((c) => {
+                    const maxVal = sawResult.minMaxPerCriterion[c.id]?.max;
+                    return `<td class="cell-center font-mono">${maxVal !== undefined ? escapeHtml(formatScoreDisplay(maxVal, c)) : '-'}</td>`;
+                  })
                   .join('')}
               </tr>
               <tr class="summary-row-min">
                 <td class="font-mono" style="font-size:11px;">MIN</td>
                 <td style="font-size:11px;">Nilai Terendah Kriteria (Min x_j)</td>
                 ${state.criteria
-                  .map((c) => `<td class="cell-center font-mono">${sawResult.minMaxPerCriterion[c.id]?.min ?? '-'}</td>`)
+                  .map((c) => {
+                    const minVal = sawResult.minMaxPerCriterion[c.id]?.min;
+                    return `<td class="cell-center font-mono">${minVal !== undefined ? escapeHtml(formatScoreDisplay(minVal, c)) : '-'}</td>`;
+                  })
                   .join('')}
               </tr>
             </tbody>
@@ -2126,6 +2164,8 @@ function bindEvents() {
     if (critNameId) {
       state.criteria = state.criteria.map((c) => (c.id === critNameId ? { ...c, name: target.value } : c));
       persistAllData();
+      const colNameEl = document.querySelector(`[data-crit-col-name="${CSS.escape(critNameId)}"]`);
+      if (colNameEl) colNameEl.textContent = target.value;
       return;
     }
 
@@ -2150,9 +2190,10 @@ function bindEvents() {
     const altScoreKey = target.getAttribute('data-alt-score');
     if (altScoreKey) {
       const [altId, critId] = altScoreKey.split('|');
-      const val = parseFloat(target.value);
+      const crit = state.criteria.find((c) => c.id === critId);
+      const val = parseScoreInput(target.value, crit);
       state.alternatives = state.alternatives.map((a) =>
-        a.id === altId ? { ...a, scores: { ...a.scores, [critId]: Number.isNaN(val) ? 0 : val } } : a
+        a.id === altId ? { ...a, scores: { ...a.scores, [critId]: val } } : a
       );
       persistAllData();
       return;
@@ -2181,6 +2222,23 @@ function bindEvents() {
       );
       persistAllData();
       updateAhpLiveResultsInPlace(getComputed().ahpResult);
+    }
+  });
+
+  // Format C1 thousands display on blur
+  document.addEventListener('focusout', (e) => {
+    const target = e.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (!isEditorMode()) return;
+
+    const altScoreKey = target.getAttribute('data-alt-score');
+    if (altScoreKey) {
+      const [, critId] = altScoreKey.split('|');
+      const crit = state.criteria.find((c) => c.id === critId);
+      if (isThousandsCriterion(crit)) {
+        const val = parseScoreInput(target.value, crit);
+        target.value = formatScoreDisplay(val, crit);
+      }
     }
   });
 
