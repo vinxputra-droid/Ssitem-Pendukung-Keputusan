@@ -300,6 +300,9 @@ function renderDataTab() {
         <div class="hero-flex">
           <div class="stack-xs">
             <h3 class="section-title">Matriks Penilaian Tempat Penjualan Ulos</h3>
+            <p class="desc-text">
+              Menentukan bobot preferensi kriteria serta nilai evaluasi setiap alternatif toko ulos di Kota Pematangsiantar sebagai dasar pemeringkatan metode SAW dan AHP.
+            </p>
           </div>
           <div class="metric-box">
             <div class="metric-label">Total Bobot SAW</div>
