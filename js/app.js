@@ -81,6 +81,61 @@ const state = {
   komparasiCopied: false,
 };
 
+const STORE_ORDER_MIGRATION_KEY = 'spk_ulos_store_order_v3';
+const TARGET_STORE_ORDER = [
+  'toko bintang',
+  'toko sianturi',
+  'tona ulos',
+  'siboro ulos',
+  'ud. upa simarmata',
+  'sinaga ulos',
+];
+
+function migrateStoreOrderIfNeeded() {
+  try {
+    if (localStorage.getItem(STORE_ORDER_MIGRATION_KEY) === 'true') return;
+    if (Array.isArray(state.alternatives) && state.alternatives.length > 0) {
+      const indexed = state.alternatives.map((alt, oldIdx) => ({ alt, oldIdx }));
+      indexed.sort((a, b) => {
+        const nameA = String(a.alt.name || '').trim().toLowerCase();
+        const nameB = String(b.alt.name || '').trim().toLowerCase();
+        const posA = TARGET_STORE_ORDER.indexOf(nameA);
+        const posB = TARGET_STORE_ORDER.indexOf(nameB);
+        if (posA !== -1 && posB !== -1) return posA - posB;
+        if (posA !== -1) return -1;
+        if (posB !== -1) return 1;
+        return a.oldIdx - b.oldIdx;
+      });
+
+      const perm = indexed.map((entry) => entry.oldIdx);
+      const changed = perm.some((oldIdx, newIdx) => oldIdx !== newIdx);
+
+      if (changed) {
+        state.alternatives = indexed.map((entry, idx) => ({
+          ...entry.alt,
+          code: `A${idx + 1}`,
+        }));
+
+        if (state.altPairwiseMatrices && typeof state.altPairwiseMatrices === 'object') {
+          const nextAltMats = {};
+          const m = state.alternatives.length;
+          Object.keys(state.altPairwiseMatrices).forEach((critId) => {
+            const oldMat = state.altPairwiseMatrices[critId];
+            if (Array.isArray(oldMat) && oldMat.length === m) {
+              nextAltMats[critId] = perm.map((r) => perm.map((c) => oldMat[r]?.[c] ?? 1));
+            }
+          });
+          state.altPairwiseMatrices = nextAltMats;
+        }
+        persistAllData();
+      }
+    }
+    localStorage.setItem(STORE_ORDER_MIGRATION_KEY, 'true');
+  } catch {
+    // ignore migration errors
+  }
+}
+
 function persistAllData() {
   localStorage.setItem(STORAGE_KEYS.CRITERIA, JSON.stringify(state.criteria));
   localStorage.setItem(STORAGE_KEYS.ALTERNATIVES, JSON.stringify(state.alternatives));
@@ -510,7 +565,11 @@ function renderDataTab() {
 // TAB 2: METODE SAW
 // ==========================================
 function renderSawTab(sawResult) {
-  const top1 = sawResult.evaluations[0];
+  const top1 = sawResult.evaluations.find((e) => e.rank === 1) || sawResult.evaluations[0];
+  const sawEvalMap = new Map(sawResult.evaluations.map((e) => [e.alternativeId, e]));
+  const orderedSawEvaluations = state.alternatives
+    .map((alt) => sawEvalMap.get(alt.id))
+    .filter(Boolean);
 
   return `
     <div class="tab-container">
@@ -657,7 +716,7 @@ function renderSawTab(sawResult) {
               </tr>
             </thead>
             <tbody>
-              ${sawResult.evaluations
+              ${orderedSawEvaluations
                 .map(
                   (item) => `
                 <tr>
@@ -699,7 +758,7 @@ function renderSawTab(sawResult) {
               </tr>
             </thead>
             <tbody>
-              ${sawResult.evaluations
+              ${orderedSawEvaluations
                 .map((item) => {
                   const isExpanded = state.expandedSawAltId === item.alternativeId;
                   const rankBadge =
@@ -864,7 +923,7 @@ function renderAhpAltConsistencyHtml(ahpResult, crit) {
 }
 
 function renderAhpStage3Html(ahpResult) {
-  const topScore = ahpResult.evaluations[0]?.finalScore || 1;
+  const topScore = Math.max(...ahpResult.evaluations.map((e) => e.finalScore), 0.0001);
   return `
     <!-- Tahap 3: Combined Matrix A -->
     <div class="card">
@@ -2366,6 +2425,7 @@ function bindEvents() {
 }
 
 // Initialize application
+migrateStoreOrderIfNeeded();
 initAccess();
 applyDarkMode();
 hydrateStaticIcons();

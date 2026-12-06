@@ -365,10 +365,8 @@ export function generateComparison(alternatives, sawResult, ahpResult, criteria)
     };
   });
 
-  items.sort((a, b) => a.ahpRank - b.ahpRank);
-
-  const topSaw = sawResult.evaluations[0];
-  const topAhp = ahpResult.evaluations[0];
+  const topSaw = sawResult.evaluations.find((e) => e.rank === 1) || sawResult.evaluations[0];
+  const topAhp = ahpResult.evaluations.find((e) => e.rank === 1) || ahpResult.evaluations[0];
   const agreement = topSaw && topAhp && topSaw.alternativeId === topAhp.alternativeId;
 
   const bestAlternative = topAhp

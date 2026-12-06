@@ -59,50 +59,50 @@ export const DEFAULT_ALTERNATIVES = [
   {
     id: 'a1',
     code: 'A1',
-    name: 'Tona Ulos',
-    location: 'Jl. Sutomo / Merdeka, Kota Pematangsiantar',
-    description: 'Pusat kain ulos terkemuka di Kota Pematangsiantar dengan variasi lengkap dan sistem pembayaran modern.',
-    scores: { c1: 45, c2: 95, c3: 92, c4: 90, c5: 88, c6: 1.5 },
-  },
-  {
-    id: 'a2',
-    code: 'A2',
-    name: 'Sinaga Ulos',
-    location: 'Jl. Patuan Anggi, Siantar Utara',
-    description: 'Toko ulos adat terpercaya untuk kebutuhan pesta adat Batak dan belanja partai besar.',
-    scores: { c1: 52, c2: 88, c3: 85, c4: 86, c5: 82, c6: 2.2 },
-  },
-  {
-    id: 'a3',
-    code: 'A3',
-    name: 'Toko Sianturi',
-    location: 'Kec. Siantar Timur, Kota Pematangsiantar',
-    description: 'Penyedia kain ulos khas dengan kualitas tenun konsisten dan pelayanan ramah.',
-    scores: { c1: 60, c2: 82, c3: 80, c4: 84, c5: 85, c6: 3.1 },
-  },
-  {
-    id: 'a4',
-    code: 'A4',
     name: 'Toko Bintang',
     location: 'Koridor Sutomo, Kota Pematangsiantar',
     description: 'Toko ulos modern dengan kemudahan transaksi cepat dan ketersediaan koleksi lengkap.',
     scores: { c1: 62, c2: 84, c3: 78, c4: 82, c5: 80, c6: 2.8 },
   },
   {
-    id: 'a5',
-    code: 'A5',
+    id: 'a2',
+    code: 'A2',
+    name: 'Toko Sianturi',
+    location: 'Kec. Siantar Timur, Kota Pematangsiantar',
+    description: 'Penyedia kain ulos khas dengan kualitas tenun konsisten dan pelayanan ramah.',
+    scores: { c1: 60, c2: 82, c3: 80, c4: 84, c5: 85, c6: 3.1 },
+  },
+  {
+    id: 'a3',
+    code: 'A3',
+    name: 'Tona Ulos',
+    location: 'Jl. Sutomo / Merdeka, Kota Pematangsiantar',
+    description: 'Pusat kain ulos terkemuka di Kota Pematangsiantar dengan variasi lengkap dan sistem pembayaran modern.',
+    scores: { c1: 45, c2: 95, c3: 92, c4: 90, c5: 88, c6: 1.5 },
+  },
+  {
+    id: 'a4',
+    code: 'A4',
     name: 'Siboro Ulos',
     location: 'Kawasan Siantar Barat, Kota Pematangsiantar',
     description: 'Galeri toko ulos menengah dengan suasana belanja nyaman dan lokasi terjangkau.',
     scores: { c1: 68, c2: 78, c3: 75, c4: 80, c5: 78, c6: 4.0 },
   },
   {
-    id: 'a6',
-    code: 'A6',
+    id: 'a5',
+    code: 'A5',
     name: 'UD. Upa Simarmata',
     location: 'Siantar Marihat, Kota Pematangsiantar',
     description: 'Kios ulos tradisional dengan harga bersaing dan pelayanan personal.',
     scores: { c1: 75, c2: 70, c3: 70, c4: 75, c5: 72, c6: 5.5 },
+  },
+  {
+    id: 'a6',
+    code: 'A6',
+    name: 'Sinaga Ulos',
+    location: 'Jl. Patuan Anggi, Siantar Utara',
+    description: 'Toko ulos adat terpercaya untuk kebutuhan pesta adat Batak dan belanja partai besar.',
+    scores: { c1: 52, c2: 88, c3: 85, c4: 86, c5: 82, c6: 2.2 },
   },
 ];
 
@@ -115,7 +115,7 @@ export const DEFAULT_AHP_MATRIX = [
   [0.0851, 0.1007, 0.2268, 0.2730, 0.5178, 1.0000],
 ];
 
-const DEFAULT_ALT_MAT_TEMPLATE = [
+const RAW_ALT_MAT_TEMPLATE = [
   [1.0000, 1.4437, 1.6568, 1.6838, 2.1415, 2.8180],
   [0.6927, 1.0000, 1.1476, 1.1663, 1.4833, 1.9519],
   [0.6036, 0.8714, 1.0000, 1.0163, 1.2925, 1.7008],
@@ -123,6 +123,11 @@ const DEFAULT_ALT_MAT_TEMPLATE = [
   [0.4670, 0.6742, 0.7737, 0.7862, 1.0000, 1.3159],
   [0.3549, 0.5123, 0.5880, 0.5975, 0.7599, 1.0000],
 ];
+
+const ALT_ORDER_PERMUTATION = [3, 2, 0, 4, 5, 1];
+const DEFAULT_ALT_MAT_TEMPLATE = ALT_ORDER_PERMUTATION.map((r) =>
+  ALT_ORDER_PERMUTATION.map((c) => RAW_ALT_MAT_TEMPLATE[r][c])
+);
 
 export const DEFAULT_ALTERNATIVE_PAIRWISE_MATRICES = {
   c1: DEFAULT_ALT_MAT_TEMPLATE.map((r) => [...r]),
